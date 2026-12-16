@@ -49,7 +49,7 @@ usePageHead(
               <span>{{ f.summary }}</span>
               <div class="project-links">
                 <template v-for="(l, i) in f.links" :key="i">
-                  <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" /> {{ l.text }}</a>
+                  <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
                   <a v-else class="pill" :href="l.href" target="_blank" rel="noopener"><Icon v-if="l.icon" :name="l.icon" :width="l.icon === 'github' ? '13' : '1em'" :height="l.icon === 'github' ? '13' : '1em'" :class="{ 'gh-icon': l.icon === 'github' }" /> {{ l.text }}</a>
                 </template>
               </div>
@@ -58,7 +58,7 @@ usePageHead(
 
           <article v-else class="project wide">
             <a class="play-btn" href="#" @click.prevent="openModal(f.play.modal)" :aria-label="f.play.ariaLabel" :title="f.play.title">
-              <span aria-hidden="true"><Icon name="play" /></span>
+              <span aria-hidden="true"><Icon name="play" class="home-play-glyph" /></span>
             </a>
             <div class="project-content">
               <span class="tag"><i><Icon :name="f.tag.icon" /></i> {{ f.tag.text }}</span>
@@ -70,7 +70,7 @@ usePageHead(
                 <span></span>
                 <div class="project-links">
                   <template v-for="(l, i) in f.links" :key="i">
-                    <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" /> {{ l.text }}</a>
+                    <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
                     <a v-else class="pill" :href="l.href" target="_blank" rel="noopener"><Icon v-if="l.icon" :name="l.icon" :width="l.icon === 'github' ? '13' : '1em'" :height="l.icon === 'github' ? '13' : '1em'" :class="{ 'gh-icon': l.icon === 'github' }" /> {{ l.text }}</a>
                   </template>
                 </div>
@@ -149,3 +149,8 @@ usePageHead(
 
   <SiteFooter />
 </template>
+
+<style scoped>
+.home-play-glyph { width: 1.38em; height: 1.38em; }
+.home-demo-glyph { width: 20px; height: 20px; flex: 0 0 20px; }
+</style>
