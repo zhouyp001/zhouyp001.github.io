@@ -1,27 +1,52 @@
 # zhouyp.github.io
 
-Vue 3 + Vite + Pinia + vite-ssg 版个人门户。
+Vue 3 + Vite + vite-ssg 个人门户。最新版本在站点根目录，历史版各自使用 `/<tag>/`。不使用 hash 路由。
 
-## 开发
+## 在本地看所有版本（不推送、不发布）
 
-```bash
-npm install
-npm run dev
-``` 
-
-## 构建
+使用 Node 20 或更新版本、npm、Git 和 tar。先在项目目录运行：
 
 ```bash
-npm run build
-``` 
+npm ci
+npm run test:versions
+npm run build:versions
+npm run preview:versions
+```
 
-产物在 `dist/`：`index.html`、`github.html`、`csdn.html`、`404.html`。
+打开 http://127.0.0.1:4173/ 。桌面右上角可切换版本，手机从导航菜单进入。切换会完整打开目标版本的首页，不会把新版的路由强套到旧版。按 Ctrl+C 停止预览。改了代码或版本清单后，重新执行后两条命令。
 
+- 本地的 latest 来自当前工作区，未提交的修改也能预览；历史版本来自本地标签指向的提交。脚本不会修改分支、提交或标签。
+- 本地缺标签时，先用 `git tag --list` 核对；要测试未发布的版本，可手动创建本地标签，不用推送。标签必须指向可单独构建的提交。
+- `npm run dev` 用于单独开发当前版本，并不并行运行历史站点；`npm run build` 是单版本构建，会覆盖 `dist/`。测试切换需使用上述带 `:versions` 的命令。
+- 自检：切到每个版本，进入项目页及 CSDN 页，直接刷新和返回首页，再切回 latest。在 Network 面板可以看到，所有版本读取同一个 `/versions.json`。
 
-## 路由
+## 只维护一份版本清单
 
-| 路径 | 页面 |
-| --- | --- |
-| `/` | 首页 |
-| `/github` | GitHub 档案 |
-| `/csdn` | CSDN 档案 |
+手工编辑项目根目录的 [versions.json](./versions.json)。它同时决定下拉菜单展示顺序与构建白名单，Actions 不生成也不回写该文件。
+
+```json
+{
+  "versions": [
+    { "label": "latest", "path": "/" },
+    { "label": "v1.0.1", "tag": "v1.0.1", "path": "/v1.0.1/" },
+    { "label": "v0.1", "tag": "v0.1", "path": "/v0.1/" }
+  ]
+}
+```
+
+首项必须是固定的 latest。其余项的 `label` 是展示名称，`tag` 是真实 Git 标签（如 v1.2、v1.2.3、v1.2.3-rc.1），`path` 必须是 `/<tag>/`。名称和标签不能重复。只写第一项即只构建最新版本。删除某一项后，下次部署也会撤下对应的目录，不只是隐藏菜单。
+
+例如要保留更新前的页面，先给**旧提交**打一个新标签（不要移动原标签），再把它加入清单。只需维护清单，不需要再改导航或工作流。线上发布前，**先确保标签已推送到远端**，再推送 main；单独推送标签不会触发发布。不要在清单里加入未经审核的代码：构建时会执行各版本的构建脚本。
+
+## 如何构建和发布
+
+| 版本 | 首页 | 项目页 | CSDN 页 |
+| --- | --- | --- | --- |
+| latest | `/` | `/projects` | `/csdn` |
+| v1.0.1 | `/v1.0.1/` | `/v1.0.1/github` | `/v1.0.1/csdn` |
+| v0.1 | `/v0.1/` | `/v0.1/github` | `/v0.1/csdn` |
+
+1. [Pages 工作流](.github/workflows/deploy.yml) 在 main 推送或手动触发 main 时运行，检出提交与标签，执行同样的校验和构建。不会遍历所有标签进行编译。
+2. [构建脚本](scripts/build-versions.mjs) 只解析清单中明确写出的 `refs/tags/...`，按提交 ID 用 `git archive` 导出到临时目录，按各自的 lockfile 安装和构建。v0.1、v1.0.1 发布时还没有版本选择器，脚本仅在临时副本里补导航、路由前缀及图片路径；旧标签本身不变。
+3. Vite 静态资源和 Vue Router 共用版本 base。每个子页保留 `.html`，并另存 `子页/index.html`，让直接访问和刷新都能找到实际页面。版本清单按原始字节复制到 `dist/versions.json`。
+4. 标签不存在、清单不合法、旧版不兼容或任一构建失败时会中止，不会部署残缺站点。全部成功后才用新目录替换原有产物，上传整个 `dist/` 到 Pages。新版本如更换框架或路由结构，需要相应调整兼容逻辑和验证规则。

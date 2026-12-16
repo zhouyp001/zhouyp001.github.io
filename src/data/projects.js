@@ -44,7 +44,7 @@ export const featuredProjects = [
 export const products = [
   {
     key: 'did',
-    cover: { src: '/assets/images/projects/did.png', alt: 'just-did 人生日志', text: 'just-did', sub: '人生日志 · 本地优先' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/did.png', alt: 'just-did 人生日志', text: 'just-did', sub: '人生日志 · 本地优先' },
     title: 'just-did · 人生日志',
     time: '2026.06',
     descHtml: '本地优先的跨端记录系统：桌面端作为唯一权威数据源，手机端扫码录入，并通过两阶段同步与批次 ID 幂等提交保障数据一致性。<strong>手机端已上架华为应用商店</strong>',
@@ -56,7 +56,7 @@ export const products = [
   },
   {
     key: 'gpc',
-    cover: { src: '/assets/images/projects/gpc.png', alt: 'GPC', text: 'GPC', sub: '代码上下文生成' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/gpc.png', alt: 'GPC', text: 'GPC', sub: '代码上下文生成' },
     title: 'GPC · 代码上下文生成',
     time: '2026.10',
     desc: '将代码项目转化为结构化 Markdown 上下文，结合语言感知降噪、AST 结构摘要与 Git 历史，帮助 AI 和开发者快速理解项目。',
@@ -68,7 +68,7 @@ export const products = [
   },
   {
     key: 'mkstruct',
-    cover: { src: '/assets/images/projects/mkstruct.png', alt: 'mkstruct', text: 'mkstruct', sub: '项目结构创建' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/mkstruct.png', alt: 'mkstruct', text: 'mkstruct', sub: '项目结构创建' },
     title: 'mkstruct · 项目结构创建',
     time: '2026.10',
     desc: '将 tree 风格的结构描述快速生成真实目录与空文件，支持缩进识别、输入纠错、行内注释处理及安全重复执行。',
@@ -80,7 +80,7 @@ export const products = [
   },
   {
     key: 'plateblur',
-    cover: { src: '/assets/images/projects/plateblur.gif', alt: '车牌隐藏', text: 'ZPlateBlur', sub: '本地视频脱敏' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/plateblur.gif', alt: '车牌隐藏', text: 'ZPlateBlur', sub: '本地视频脱敏' },
     title: 'ZPlateBlur · 车牌隐藏',
     time: '2025.08',
     desc: '在本地完成视频车牌检测与高斯模糊脱敏，支持跳帧加速和 CPU/GPU 自适应，视频数据无需上传。',
@@ -91,7 +91,7 @@ export const products = [
   },
   {
     key: 'szls',
-    cover: { src: '/assets/images/projects/znml.gif', alt: '智能猫笼', text: 'szls-msp', sub: '智能猫笼 · 三维可视化' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/znml.gif', alt: '智能猫笼', text: 'szls-msp', sub: '智能猫笼 · 三维可视化' },
     title: 'szls-msp · 智能猫笼',
     time: '2025.05',
     desc: '猫砂盆控制前端，三维展示设备状态，与 ESP32 端侧实现交互。',
@@ -102,7 +102,7 @@ export const products = [
   },
   {
     key: 'gal',
-    cover: { src: '/assets/images/projects/gal.png', alt: '宫格相册生成器', text: 'GAL', sub: '宫格相册生成器' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/gal.png', alt: '宫格相册生成器', text: 'GAL', sub: '宫格相册生成器' },
     title: 'GAL · 宫格相册生成器',
     time: '2025.03',
     desc: '将照片快速编排为适合分享的宫格相册，探索灵活布局与组件化实现。',
@@ -113,7 +113,7 @@ export const products = [
   },
   {
     key: 'rtis',
-    cover: { src: '/assets/images/projects/rtis.png', alt: '内网截屏翻译', text: 'KEYI-RTIS', sub: '内网截屏翻译 · 离线 OCR' },
+    cover: { src: import.meta.env.BASE_URL + 'assets/images/projects/rtis.png', alt: '内网截屏翻译', text: 'KEYI-RTIS', sub: '内网截屏翻译 · 离线 OCR' },
     title: 'KEYI-RTIS · 内网截屏翻译',
     time: '2022.11',
     desc: '面向无网络环境的截图 OCR 与翻译工具，解决内网图片文字难以复制和检索的问题。',

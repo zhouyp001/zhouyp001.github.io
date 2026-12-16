@@ -11,4 +11,4 @@ import './styles/modal.css'
 // vite-ssg 约定：导出名为 createApp 的工厂函数
 // - 构建（Node）：vite-ssg 用它为每条路由生成静态 HTML
 // - 开发（浏览器）：vite-ssg 会用它挂载，router 自动使用 web history
-export const createApp = ViteSSG(App, { routes, scrollBehavior })
+export const createApp = ViteSSG(App, { routes, scrollBehavior, base: import.meta.env.BASE_URL })

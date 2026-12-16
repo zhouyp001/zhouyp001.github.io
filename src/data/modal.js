@@ -21,7 +21,7 @@ export const modalData = {
     title: '车牌隐藏 · 本地视频脱敏',
     type: 'image',
     image: {
-      src: '/assets/images/projects/plateblur.gif',
+      src: import.meta.env.BASE_URL + 'assets/images/projects/plateblur.gif',
       alt: '车牌隐藏',
       caption: '数据不出设备',
     },

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import VersionSwitcher from './VersionSwitcher.vue'
 import { useRoute } from 'vue-router'
 import { navRoutes } from '../data/nav'
 import { useTheme } from '../composables/useTheme'
@@ -79,6 +80,7 @@ defineExpose({ toggleMenu, closeMenu })
   <div ref="menuEl" class="mobile-menu" id="mobileMenu" :class="{ 'is-open': open }">
     <RouterLink v-for="item in navRoutes" :key="item.to.path" :to="item.to" @click="closeMenu">{{ item.label }}</RouterLink>
 
+    <VersionSwitcher />
     <button
       class="mobile-theme"
       type="button"

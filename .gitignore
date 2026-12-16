@@ -7,3 +7,5 @@ dist
 PROJECT_CONTEXT.md
 
 .vite-ssg-temp/
+.portal-build-*/
+.portal-qa/

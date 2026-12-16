@@ -171,8 +171,12 @@ html[data-theme="dark"] .v-timeline .tl-dot{
   gap:12px;
   padding:0 22px;border:1px solid rgba(255,255,255,.55);border-radius:16px;
   background:rgba(255,255,255,.27);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   transition:background-color .45s ease,border-color .45s ease,box-shadow .45s ease;
+}
+/* Filter the top bar on a separate layer so dropdowns can blur the hero behind them. */
+.nav::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 }
 html[data-theme="dark"] .nav{
   background:rgba(20,33,54,.58);

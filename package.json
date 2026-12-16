@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite-ssg build",
+    "build:versions": "node scripts/build-versions.mjs",
+    "preview:versions": "node scripts/preview-versions.mjs",
+    "test:versions": "node --test scripts/versions.test.mjs",
     "preview": "vite preview",
     "postbuild": "node scripts/postbuild.mjs"
   },

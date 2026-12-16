@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import VersionSwitcher from './VersionSwitcher.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import MobileMenu from './MobileMenu.vue'
 import Icon from './Icon.vue'
@@ -26,6 +27,7 @@ function onBurgerClick(e) {
         <RouterLink v-for="r in navRoutes" :key="r.to.path" :to="r.to">{{ r.label }}</RouterLink>
       </div>
       <div class="nav-actions">
+        <VersionSwitcher />
         <ThemeToggle class="nav-theme" />
         <button
           class="circle nav-burger"
