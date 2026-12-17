@@ -2,65 +2,88 @@
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { modalOpen, modalItem, closeModal } from '../composables/useModal'
 import { useDocLoader } from '../composables/useDocLoader'
+import LoadingState from './LoadingState.vue'
 import { bilibiliEmbed } from '../data/modal'
 
 // 解构顶层 ref：模板中自动解包（注意：不可再整体包进对象后直接用于 v-html）
-const { status, html, currentDoc, loadDoc, retry } = useDocLoader()
+const { status, html, loadDoc, retry, cancel } = useDocLoader()
 const closeBtn = ref(null)
 const docRoot = ref(null)
-
-/* 打开时：加载文档内容并聚焦关闭按钮 */
-watch(modalOpen, async (open) => {
-  if (!open) {
-    status.value = 'idle'
-    html.value = ''
-    currentDoc.value = null
-    return
-  }
-  if (modalItem.value && modalItem.value.type === 'doc') {
-    loadDoc(modalItem.value.doc)
-  }
-  await nextTick()
-  if (closeBtn.value) closeBtn.value.focus()
-})
-
-/* 文档图片失败回退：先切 raw，再失败标记破损（原 onImgError） */
-function onImgError(e) {
-  var img = e.target
-  if (!(img instanceof HTMLImageElement)) return
-  var raw = img.dataset.raw
-  if (raw && img.src !== raw) {
-    img.src = raw
-    img.removeAttribute('data-raw')
-    return
-  }
-  img.classList.add('img-broken')
+const mediaState = ref('idle')
+const mediaAttempt = ref(0)
+let mediaTimer
+let mediaDeadline
+function clearMediaTimers() {
+  clearTimeout(mediaTimer)
+  clearTimeout(mediaDeadline)
+}
+function finishMedia(state, event) {
+  if (event && Number(event.target.dataset.attempt) !== mediaAttempt.value) return
+  clearMediaTimers()
+  mediaState.value = state
 }
 
-watch(html, async (h) => {
-  if (!h) return
-  await nextTick()
-  const root = docRoot.value
-  if (!root) return
-  // 标记挂在容器元素上：v-if 分支重建容器时自动重新绑定
-  if (!root.dataset.errBound) {
-    root.addEventListener('error', onImgError, true)
-    root.dataset.errBound = '1'
+function startMedia() {
+  clearMediaTimers()
+  const attempt = ++mediaAttempt.value
+  mediaState.value = 'loading'
+  mediaTimer = setTimeout(() => {
+    if (attempt === mediaAttempt.value) mediaState.value = 'slow'
+  }, 5500)
+  if (modalItem.value?.type === 'image') {
+    mediaDeadline = setTimeout(() => {
+      if (attempt === mediaAttempt.value) finishMedia('error')
+    }, 12000)
   }
-  root.querySelectorAll('img[data-raw]').forEach(function (img) {
-    if (img.complete && img.naturalWidth === 0) onImgError({ target: img })
-  })
+}
+
+watch([modalOpen, modalItem], async ([open, item]) => {
+  cancel()
+  ++mediaAttempt.value
+  finishMedia('idle')
+  if (!open || !item) return
+  if (item.type === 'doc') loadDoc(item.doc)
+  else startMedia()
+  await nextTick()
+  if (modalOpen.value && modalItem.value === item) closeBtn.value?.focus()
 })
 
+function settleDocImage(e) {
+  const img = e.target
+  if (!(img instanceof HTMLImageElement)) return
+  if (e.type === 'error') {
+    const raw = img.dataset.raw
+    if (raw && img.src !== raw) {
+      img.removeAttribute('data-raw')
+      img.src = raw
+      return
+    }
+    img.classList.add('img-broken')
+  }
+  img.parentElement?.classList.remove('pending')
+}
+
+watch(html, async (value) => {
+  if (!value) return
+  await nextTick()
+  if (value !== html.value) return
+  docRoot.value?.querySelectorAll('img').forEach(img => {
+    if (img.complete) settleDocImage({target: img, type: img.naturalWidth > 0 ? 'load' : 'error'})
+  })
+})
 function onKeydown(e) {
   if (e.key === 'Escape') closeModal()
 }
 onMounted(() => document.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  cancel()
+  clearMediaTimers()
+})
 </script>
 
 <template>
-  <div class="modal" id="modal" :class="{ open: modalOpen }" :aria-hidden="String(!modalOpen)" role="dialog" aria-modal="true">
+  <div class="modal" id="modal" :class="{ open: modalOpen }" :aria-hidden="String(!modalOpen)" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-backdrop" @click="closeModal()"></div>
     <div class="modal-content">
       <div class="modal-head">
@@ -69,16 +92,37 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       </div>
       <div class="modal-body" id="modal-body">
         <template v-if="modalItem">
-          <div v-if="modalItem.type === 'video'" class="video">
-            <iframe :src="bilibiliEmbed(modalItem.bvid)" allow="autoplay; fullscreen" allowfullscreen frameborder="0" loading="lazy"></iframe>
-          </div>
+          <template v-if="modalItem.type === 'video'">
+            <div class="video" :aria-busy="mediaState === 'loading'">
+              <iframe :key="mediaAttempt" :data-attempt="mediaAttempt" :src="bilibiliEmbed(modalItem.bvid)"
+                :title="modalItem.title" allow="autoplay; fullscreen" allowfullscreen frameborder="0"
+                @load="finishMedia('frame-loaded', $event)"></iframe>
+              <div v-if="mediaState === 'loading'" class="modal-media-overlay">
+                <LoadingState label="正在连接 B 站播放器…" />
+              </div>
+            </div>
+            <div class="modal-media-actions">
+              <span v-if="mediaState === 'slow'" role="status">播放器响应较慢</span>
+              <button v-if="mediaState === 'slow' || mediaState === 'frame-loaded'" class="btn-outline" type="button" @click="startMedia">重试</button>
+              <a class="btn-outline" :href="'https://www.bilibili.com/video/' + modalItem.bvid" target="_blank" rel="noopener">到 B 站观看</a>
+            </div>
+          </template>
 
           <template v-else-if="modalItem.type === 'image'">
-            <div class="img-wrap"><img :src="modalItem.image.src" :alt="modalItem.image.alt"></div>
+            <div class="img-wrap modal-preview-image" :aria-busy="mediaState === 'loading' || mediaState === 'slow'">
+              <img v-if="mediaState !== 'error'" :key="mediaAttempt" :data-attempt="mediaAttempt"
+                :src="modalItem.image.src" :alt="modalItem.image.alt"
+                @load="finishMedia('ready', $event)" @error="finishMedia('error', $event)">
+              <div v-if="mediaState !== 'ready'" class="modal-media-overlay">
+                <LoadingState :state="mediaState" :label="mediaState === 'error' ? '图片暂时无法加载' : mediaState === 'slow' ? '图片加载较慢' : '正在加载演示图片…'">
+                  <button v-if="mediaState === 'error' || mediaState === 'slow'" class="btn-outline" type="button" @click="startMedia">重试</button>
+                </LoadingState>
+              </div>
+            </div>
             <div class="caption">{{ modalItem.image.caption }}</div>
           </template>
 
-          <div v-else-if="modalItem.type === 'doc'" class="doc-viewer" ref="docRoot">
+          <div v-else-if="modalItem.type === 'doc'" class="doc-viewer" ref="docRoot" @load.capture="settleDocImage" @error.capture="settleDocImage">
             <div v-if="status === 'loading' || status === 'slow'" class="doc-status">
               <div class="doc-spinner" aria-hidden="true"></div>
               <p class="doc-status-text">{{ status === 'slow' ? modalItem.doc.slowHint || '当前网络可能较慢，正在尝试备用镜像…' : '正在加载文档…' }}</p>

@@ -1,7 +1,7 @@
 {
   "versions": [
     { "label": "latest", "path": "/" },
-    { "label": "v1.0.1", "tag": "v1.0.1", "path": "/v1.0.1/" },
-    { "label": "v0.1", "tag": "v0.1", "path": "/v0.1/" }
+    { "label": "v1.0.1", "tag": "v1.0.1", "path": "/v1.0.1/", "injectVersionSwitcher": true },
+    { "label": "v0.1", "tag": "v0.1", "path": "/v0.1/", "injectVersionSwitcher": true }
   ]
 }

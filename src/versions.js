@@ -3,7 +3,7 @@
 export function readVersions(config) {
   const items = config?.versions
   if (!Array.isArray(items) || !items.length || items[0]?.label !== 'latest'
-    || items[0]?.path !== '/' || 'tag' in items[0]) {
+    || items[0]?.path !== '/' || ('tag' in items[0] || 'injectVersionSwitcher' in items[0])) {
     throw new Error('versions.json must start with { "label": "latest", "path": "/" }')
   }
   const labels = new Set()
@@ -11,11 +11,14 @@ export function readVersions(config) {
   for (const [index, item] of items.entries()) {
     if (!item || typeof item.label !== 'string' || !item.label.trim()
       || item.label !== item.label.trim() || item.label.length > 32 || labels.has(item.label)
-      || Object.keys(item).some(key => !['label', 'path', 'tag'].includes(key))) {
+      || Object.keys(item).some(key => !['label', 'path', 'tag', 'injectVersionSwitcher'].includes(key))) {
       throw new Error('Invalid or duplicate version label/field at index ' + index)
     }
     labels.add(item.label)
     if (!index) continue
+    if ('injectVersionSwitcher' in item && typeof item.injectVersionSwitcher !== 'boolean') {
+      throw new Error('injectVersionSwitcher must be a boolean at index ' + index)
+    }
     const { tag, path } = item
     if (typeof tag !== 'string' || !/^v\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?$/.test(tag)
       || tag.length > 64 || tags.has(tag.toLowerCase()) || path !== '/' + tag + '/') {

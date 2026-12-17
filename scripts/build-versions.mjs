@@ -22,7 +22,7 @@ function run(cwd, args, options = {}) {
 }
 
 // Only the explicitly configured local refs are resolved. Never fetch/checkout or modify a tag.
-const archives = versions.slice(1).map(({ tag, path }) => {
+const archives = versions.slice(1).map(({ tag, path, injectVersionSwitcher = false }) => {
   let commit
   try {
     commit = git('rev-parse', '--verify', '--quiet', 'refs/tags/' + tag + '^{commit}')
@@ -32,7 +32,7 @@ const archives = versions.slice(1).map(({ tag, path }) => {
   if (/^(120000|160000) /m.test(git('ls-tree', '-r', commit))) {
     throw new Error('Unsupported symlink/submodule in ' + tag)
   }
-  return { tag, path, commit }
+  return { tag, path, commit, injectVersionSwitcher }
 })
 
 function prepareArchive(folder) {
@@ -78,7 +78,7 @@ function prepareArchive(folder) {
   }
 }
 
-function build(cwd, base, dest) {
+function build(cwd, base, dest, requireSelector = true) {
   console.log('\n[portal] building', base)
   const out = cwd === root ? dest : join(cwd, 'dist')
   run(cwd, ['run', 'build'], { PORTAL_BASE: base, PORTAL_OUT: out })
@@ -91,7 +91,7 @@ function build(cwd, base, dest) {
   }
   for (const page of pages) {
     const html = readFileSync(join(dest, page), 'utf8')
-    if (!html.includes('version-switch') || !html.includes('src="' + base + 'assets/')) {
+    if ((requireSelector && !html.includes('version-switch')) || !html.includes('src="' + base + 'assets/')) {
       throw new Error('Missing version selector or wrong asset base: ' + base + page)
     }
     if (page === 'index.html') continue
@@ -107,7 +107,7 @@ const previous = join(temp, 'previous')
 let restoreFailed = false
 try {
   build(root, '/', site)
-  for (const { tag, path, commit } of archives) {
+  for (const { tag, path, commit, injectVersionSwitcher } of archives) {
     console.log('[portal] extracting', tag, commit)
     const snapshot = join(temp, tag)
     mkdirSync(snapshot)
@@ -117,9 +117,9 @@ try {
     for (const file of ['package.json', 'package-lock.json', 'vite.config.js', 'src/main.js']) {
       if (!lstatSync(join(snapshot, file)).isFile()) throw new Error('Missing ' + tag + ':' + file)
     }
-    prepareArchive(snapshot)
+    if (injectVersionSwitcher) prepareArchive(snapshot)
     run(snapshot, ['ci', '--ignore-scripts', '--no-fund', '--no-audit', '--prefer-offline'])
-    build(snapshot, path, join(site, tag))
+    build(snapshot, path, join(site, tag), injectVersionSwitcher)
   }
   // Do not derive a new manifest from tags: ship the exact bytes reviewed in Git.
   writeFileSync(join(site, 'versions.json'), manifest)

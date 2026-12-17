@@ -1,15 +1,25 @@
 <script>
 import { readVersions } from '../versions'
+import { ref as sharedRef } from 'vue'
 
-// Both breakpoints share a single load. Keep fetch out of SSG.
-let entries
+const entries = sharedRef(null)
+const phase = sharedRef('idle')
+let request
 function listVersions() {
-  return entries ??= fetch('/versions.json', { cache: 'no-cache' })
+  if (entries.value || request) return
+  const controller = new AbortController()
+  phase.value = 'loading'
+  const slow = setTimeout(() => { phase.value = 'slow' }, 4500)
+  const timeout = setTimeout(() => controller.abort(), 9000)
+  request = fetch('/versions.json', { cache: 'no-cache', signal: controller.signal })
     .then(response => {
       if (!response.ok) throw new Error('Version menu unavailable')
       return response.json()
     })
     .then(readVersions)
+    .then(items => { entries.value = items; phase.value = 'ready' })
+    .catch(() => { phase.value = 'error' })
+    .finally(() => { clearTimeout(slow); clearTimeout(timeout); request = null })
 }
 </script>
 
@@ -18,7 +28,25 @@ import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 
 const base = import.meta.env.BASE_URL
 const fallback = { label: base === '/' ? 'latest' : base.split('/')[1], path: base }
-const versions = ref([fallback])
+const versions = computed(() => {
+  const items = entries.value
+  if (!items) return base === '/' ? [fallback] : [fallback, { label: 'latest', path: '/' }]
+  return items.some(item => item.path === base) ? items : [fallback, ...items]
+})
+const pending = ref('')
+const navigationSlow = ref(false)
+let navigationTimer
+function resetNavigation() {
+  clearTimeout(navigationTimer)
+  pending.value = ''
+  navigationSlow.value = false
+}
+function selectVersion(event, item) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  resetNavigation()
+  pending.value = item.label
+  navigationTimer = setTimeout(() => { navigationSlow.value = true }, 4500)
+}
 const currentLabel = computed(() => versions.value.find(item => item.path === base)?.label ?? fallback.label)
 const expanded = ref(false)
 const root = ref(null)
@@ -37,21 +65,17 @@ function dismissOnEscape(event) {
   trigger.value?.focus()
 }
 
-onMounted(async () => {
+onMounted(() => {
   document.addEventListener('pointerdown', dismissOutside)
   document.addEventListener('focusin', dismissOutside)
-  try {
-    const items = await listVersions()
-    versions.value = items.some(item => item.path === base) ? items : [fallback, ...items]
-  } catch {
-    // A failed request must not interrupt the page or trap someone on an archive.
-    entries = null
-    if (base !== '/') versions.value = [fallback, { label: 'latest', path: '/' }]
-  }
+  window.addEventListener('pageshow', resetNavigation)
+  listVersions()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', dismissOutside)
   document.removeEventListener('focusin', dismissOutside)
+  window.removeEventListener('pageshow', resetNavigation)
+  resetNavigation()
 })
 </script>
 
@@ -61,7 +85,7 @@ onBeforeUnmount(() => {
       ref="trigger" class="version-trigger" type="button"
       :aria-label="'切换网站版本，当前 ' + currentLabel"
       :aria-expanded="expanded" :aria-controls="listId"
-      :disabled="versions.length < 2" @click="expanded = !expanded"
+      @click="expanded = !expanded"
     >
       <span class="version-trigger-label">{{ currentLabel }}</span>
       <svg class="version-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -71,6 +95,15 @@ onBeforeUnmount(() => {
     <div v-show="expanded" :id="listId" class="version-panel">
       <p class="version-heading">站点版本</p>
       <ul class="version-list" aria-label="站点版本">
+        <li v-if="pending" class="version-feedback" role="status">
+          {{ navigationSlow ? '打开较慢，可再次选择版本' : '正在打开 ' + pending + '…' }}
+        </li>
+        <li v-if="phase === 'loading' || phase === 'slow'" class="version-feedback" role="status">
+          <span class="version-spinner" aria-hidden="true"></span>{{ phase === 'slow' ? '网络较慢，仍在读取版本…' : '正在读取版本…' }}
+        </li>
+        <li v-else-if="phase === 'error'" class="version-feedback" role="status">
+          版本列表暂不可用 <button type="button" @click="listVersions">重试</button>
+        </li>
         <li v-for="item in versions" :key="item.path">
           <span v-if="item.path === base" class="version-option is-current" aria-current="page">
             <span class="version-label">{{ item.label }}</span>
@@ -78,7 +111,7 @@ onBeforeUnmount(() => {
               <path d="m3.5 8 3 3 6-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </span>
-          <a v-else class="version-option" :href="item.path" @click="expanded = false">
+          <a v-else class="version-option" :href="item.path" @click="selectVersion($event, item)">
             <span class="version-label">{{ item.label }}</span>
           </a>
         </li>
@@ -162,4 +195,10 @@ onBeforeUnmount(() => {
   :global(.nav-inner:has(.version-switch)){gap:12px;padding:0 15px}
   :global(.nav-inner:has(.version-switch) .nav-links a){padding-inline:8px}
 }
+.version-feedback{font:500 12px/1.45 system-ui,sans-serif;color:var(--version-muted);padding:5px 7px}
+.version-feedback button{font:inherit;color:var(--version-mark);background:none;border:0;text-decoration:underline;cursor:pointer}
+.version-spinner{display:inline-block;vertical-align:-2px;width:11px;height:11px;margin-inline-end:6px;border:1.5px solid currentColor;border-inline-end-color:transparent;border-radius:50%;opacity:0;animation:version-wait 0s 150ms forwards,version-spin .8s linear 150ms infinite}
+@keyframes version-wait{to{opacity:1}}
+@keyframes version-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.version-spinner{display:none}}
 </style>

@@ -21,3 +21,14 @@ test('reject missing latest, duplicate entries, unsafe refs, paths and URLs', ()
     assert.throws(() => readVersions({ versions }))
   }
 })
+
+test('legacy injection is opt-in and only accepts a boolean on archive entries', () => {
+  for (const flag of [true, false]) {
+    const enabled = { ...archive, injectVersionSwitcher: flag }
+    assert.deepEqual(readVersions({ versions: [latest, enabled] }), [latest, enabled])
+  }
+  for (const flag of ['true', 1, null, []]) {
+    assert.throws(() => readVersions({ versions: [latest, { ...archive, injectVersionSwitcher: flag }] }), /must be a boolean/)
+  }
+  assert.throws(() => readVersions({ versions: [{ ...latest, injectVersionSwitcher: true }] }))
+})

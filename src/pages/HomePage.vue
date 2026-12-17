@@ -49,7 +49,7 @@ usePageHead(
               <span>{{ f.summary }}</span>
               <div class="project-links">
                 <template v-for="(l, i) in f.links" :key="i">
-                  <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
+                  <a v-if="l.type === 'modal'" class="pill fill" href="#" :data-portal-deferred="l.key" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
                   <a v-else class="pill" :href="l.href" target="_blank" rel="noopener"><Icon v-if="l.icon" :name="l.icon" :width="l.icon === 'github' ? '13' : '1em'" :height="l.icon === 'github' ? '13' : '1em'" :class="{ 'gh-icon': l.icon === 'github' }" /> {{ l.text }}</a>
                 </template>
               </div>
@@ -57,7 +57,7 @@ usePageHead(
           </article>
 
           <article v-else class="project wide">
-            <a class="play-btn" href="#" @click.prevent="openModal(f.play.modal)" :aria-label="f.play.ariaLabel" :title="f.play.title">
+            <a class="play-btn" href="#" :data-portal-deferred="f.play.modal" @click.prevent="openModal(f.play.modal)" :aria-label="f.play.ariaLabel" :title="f.play.title">
               <span aria-hidden="true"><Icon name="play" class="home-play-glyph" /></span>
             </a>
             <div class="project-content">
@@ -70,7 +70,7 @@ usePageHead(
                 <span></span>
                 <div class="project-links">
                   <template v-for="(l, i) in f.links" :key="i">
-                    <a v-if="l.type === 'modal'" class="pill fill" href="#" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
+                    <a v-if="l.type === 'modal'" class="pill fill" href="#" :data-portal-deferred="l.key" @click.prevent="openModal(l.key)"><Icon v-if="l.icon" :name="l.icon" :class="{ 'home-demo-glyph': l.icon === 'play' }" /> {{ l.text }}</a>
                     <a v-else class="pill" :href="l.href" target="_blank" rel="noopener"><Icon v-if="l.icon" :name="l.icon" :width="l.icon === 'github' ? '13' : '1em'" :height="l.icon === 'github' ? '13' : '1em'" :class="{ 'gh-icon': l.icon === 'github' }" /> {{ l.text }}</a>
                   </template>
                 </div>

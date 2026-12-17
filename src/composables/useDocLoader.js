@@ -6,26 +6,20 @@ import { marked } from 'marked'
 const TIMEOUT_MS = 8000
 const SLOW_MS = 5000
 
-function fetchText(url) {
-  return new Promise(function (resolve, reject) {
-    var timer = setTimeout(function () {
-      reject(new Error('timeout'))
-    }, TIMEOUT_MS)
-    fetch(url).then(
-      function (res) {
-        clearTimeout(timer)
-        if (!res.ok) {
-          reject(new Error('HTTP ' + res.status))
-          return
-        }
-        res.text().then(resolve, reject)
-      },
-      function (err) {
-        clearTimeout(timer)
-        reject(err)
-      }
-    )
-  })
+async function fetchText(url, signal) {
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  signal.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(abort, TIMEOUT_MS)
+  try {
+    if (signal.aborted) abort()
+    const result = await fetch(url, { signal: controller.signal })
+    if (!result.ok) throw new Error('HTTP ' + result.status)
+    return await result.text()
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', abort)
+  }
 }
 
 function resolveAssetUrl(href, doc, flavor) {
@@ -67,7 +61,12 @@ function processDocHtml(rawHtml, doc) {
     var raw = resolveAssetUrl(src, doc, 'raw')
     if (cdn) img.setAttribute('src', cdn)
     if (raw && raw !== cdn) img.setAttribute('data-raw', raw)
-    if (!img.getAttribute('loading')) img.setAttribute('loading', 'lazy')
+    img.setAttribute('loading', 'lazy')
+    img.setAttribute('decoding', 'async')
+    const frame = d.createElement('span')
+    frame.className = 'doc-image-frame pending'
+    img.replaceWith(frame)
+    frame.append(img)
   })
 
   d.querySelectorAll('a').forEach(function (a) {
@@ -89,52 +88,47 @@ export function useDocLoader() {
   const html = ref('')
   const currentDoc = ref(null)
 
-  // 竞态防护：快速切换文档时，旧请求 / 旧计时器不得影响新加载
-  let loadSeq = 0
-  let slowTimerId = null
+  let active
+  let slowTimer
 
-  function loadDoc(doc) {
-    const seq = ++loadSeq
-    clearTimeout(slowTimerId)
+  function cancel() {
+    active?.abort()
+    active = null
+    clearTimeout(slowTimer)
+    currentDoc.value = null
+    html.value = ''
+    status.value = 'idle'
+  }
 
+  async function loadDoc(doc) {
+    cancel()
+    const run = active = new AbortController()
     currentDoc.value = doc
     status.value = 'loading'
-    html.value = ''
-
-    slowTimerId = setTimeout(function () {
-      if (seq === loadSeq && status.value === 'loading') status.value = 'slow'
+    slowTimer = setTimeout(() => {
+      if (active === run) status.value = 'slow'
     }, SLOW_MS)
-
-    var candidates = [doc.cdn, doc.raw].filter(Boolean)
-    var idx = 0
-
-    function tryNext() {
-      if (seq !== loadSeq) return
-      if (idx >= candidates.length) {
-        clearTimeout(slowTimerId)
-        status.value = 'fallback'
+    for (const url of [doc.cdn, doc.raw].filter(Boolean)) {
+      try {
+        const body = await fetchText(url, run.signal)
+        if (active !== run) return
+        html.value = processDocHtml(marked.parse(body), doc)
+        status.value = 'ready'
+        clearTimeout(slowTimer)
         return
+      } catch {
+        if (active !== run) return
       }
-      var url = candidates[idx++]
-      fetchText(url).then(
-        function (text) {
-          if (seq !== loadSeq) return
-          clearTimeout(slowTimerId)
-          html.value = processDocHtml(marked.parse(text), doc)
-          status.value = 'ready'
-        },
-        function () {
-          tryNext()
-        }
-      )
     }
-
-    tryNext()
+    if (active === run) {
+      clearTimeout(slowTimer)
+      status.value = 'fallback'
+    }
   }
 
   function retry() {
-    if (currentDoc.value) loadDoc(currentDoc.value)
+    if (currentDoc.value) return loadDoc(currentDoc.value)
   }
 
-  return { status, html, currentDoc, loadDoc, retry }
+  return { status, html, loadDoc, retry, cancel }
 }

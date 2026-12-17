@@ -49,7 +49,7 @@ usePageHead(
             <div class="p-tags"><span v-for="t in p.tags" :key="t">{{ t }}</span></div>
             <div class="p-actions">
               <template v-for="(a, i) in p.actions" :key="i">
-                <button v-if="a.type === 'modal'" :class="a.cls" type="button" @click="openModal(a.key)">{{ a.text }}</button> <a v-else :class="a.cls" :href="a.href" target="_blank" rel="noopener"><Icon v-if="a.icon" name="github" width="13" height="13" class="gh-icon" /> {{ a.text }}</a>
+                <button v-if="a.type === 'modal'" :class="a.cls" type="button" :data-portal-deferred="a.key" @click="openModal(a.key)">{{ a.text }}</button> <a v-else :class="a.cls" :href="a.href" target="_blank" rel="noopener"><Icon v-if="a.icon" name="github" width="13" height="13" class="gh-icon" /> {{ a.text }}</a>
               </template>
             </div>
           </div>

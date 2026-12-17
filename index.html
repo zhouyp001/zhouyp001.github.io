@@ -24,6 +24,69 @@
 </script>
 </head>
 <body>
+<style>
+  #portal-startup[hidden], #portal-startup-retry[hidden]{display:none}
+  #portal-startup{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;z-index:1000;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 12px;border:1px solid #a1b9dc;background:#f2f7ff;color:#173451;border-radius:12px;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px #23446625}
+  #portal-startup-retry{margin-inline-start:8px;color:inherit;text-decoration:underline}
+  html[data-theme="dark"] #portal-startup{background:#14243d;border-color:#6e91bf;color:#e4efff}
+</style>
+<div id="portal-startup" hidden><span id="portal-startup-label" role="status">正在启用页面交互…</span><a id="portal-startup-retry" hidden href="">重新加载</a></div>
+<script>
+  (function () {
+    var panel = document.getElementById('portal-startup');
+    var label = document.getElementById('portal-startup-label');
+    var retry = document.getElementById('portal-startup-retry');
+    var pending = null;
+    var slow = false;
+    var failed = false;
+    var showTimer = setTimeout(function () { panel.hidden = false; }, 180);
+    var slowTimer = setTimeout(function () {
+      slow = true;
+      label.textContent = '网络较慢，页面交互还在加载。';
+    }, 4000);
+    var helpTimer = setTimeout(function () {
+      if (!failed) {
+        label.textContent = '页面交互还没就绪。';
+        retry.hidden = false;
+      }
+    }, 10000);
+    function entryError(event) {
+      if (!event.target.matches || !event.target.matches('script[type="module"]')) return;
+      failed = true;
+      clearTimeout(slowTimer);
+      panel.hidden = false;
+      label.textContent = '页面交互未能加载。';
+      retry.hidden = false;
+    }
+    function deferClick(event) {
+      var button = event.target.closest && event.target.closest('[data-portal-deferred]');
+      if (!button || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      pending = button.getAttribute('data-portal-deferred');
+      panel.hidden = false;
+      if (!slow && !failed) label.textContent = '页面就绪后将打开你选的演示…';
+    }
+    document.addEventListener('click', deferClick, true);
+    window.addEventListener('error', entryError, true);
+    window.addEventListener('portal:ready', function () {
+      clearTimeout(showTimer);
+      clearTimeout(slowTimer);
+      clearTimeout(helpTimer);
+      document.removeEventListener('click', deferClick, true);
+      window.removeEventListener('error', entryError, true);
+      panel.remove();
+      if (pending) {
+        var buttons = document.querySelectorAll('[data-portal-deferred]');
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].getAttribute('data-portal-deferred') === pending) {
+            buttons[i].click();
+            break;
+          }
+        }
+      }
+    }, { once: true });
+  })();
+</script>
 <div id="app"></div>
 <script type="module" src="/src/main.js"></script>
 </body>
